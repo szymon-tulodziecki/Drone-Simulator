@@ -1,0 +1,52 @@
+[gd_scene format=3 uid="uid://c4drngates001"]
+
+[ext_resource type="Script" path="res://scripts/environment/obstacle_course.gd" id="1_course"]
+[ext_resource type="Script" path="res://scripts/environment/pole_obstacle.gd" id="2_pole"]
+[ext_resource type="Script" path="res://scripts/environment/ring_obstacle.gd" id="3_ring"]
+
+[node name="CornerGates" type="Node3D"]
+script = ExtResource("1_course")
+display_name = "the corner gates"
+
+[node name="PoleA" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.415, 1.125, 2.215)
+script = ExtResource("2_pole")
+height = 2.25
+
+[node name="PoleB" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.415, 1.125, 3.185)
+script = ExtResource("2_pole")
+height = 2.25
+
+[node name="PoleC" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.385, 1.125, 3.185)
+script = ExtResource("2_pole")
+height = 2.25
+
+[node name="LeftRingLower" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, 0.415, 0.875, 2.7)
+script = ExtResource("3_ring")
+inner_radius = 0.425
+outer_radius = 0.485
+color = Color(1, 0.3, 0, 1)
+
+[node name="LeftRingUpper" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 1, 0, 0, 0, -1, -1, 0, 0, 0.415, 1.8, 2.7)
+script = ExtResource("3_ring")
+inner_radius = 0.425
+outer_radius = 0.485
+color = Color(1, 0.3, 0, 1)
+
+[node name="RightRingLower" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 0.9, 0.875, 3.185)
+script = ExtResource("3_ring")
+inner_radius = 0.425
+outer_radius = 0.485
+color = Color(1, 0.3, 0, 1)
+
+[node name="RightRingUpper" type="StaticBody3D" parent="."]
+transform = Transform3D(0, 0, 1, 1, 0, 0, 0, 1, 0, 0.9, 1.8, 3.185)
+script = ExtResource("3_ring")
+inner_radius = 0.425
+outer_radius = 0.485
+color = Color(1, 0.3, 0, 1)
