@@ -31,10 +31,12 @@ func _ready() -> void:
 
 func _rebuild(fields: int) -> void:
 	for child in get_children():
+		remove_child(child)
 		child.queue_free()
 	var side := fields * Arena.FIELD_SIZE
 	_add_floor(side)
 	_add_safety_tape(side)
+	MeshBatcher.merge(self)
 	for x: float in [-CONE_OFFSET, side + CONE_OFFSET]:
 		for z: float in [-CONE_OFFSET, side + CONE_OFFSET]:
 			_add_cone(Vector3(x, 0.0, z))
@@ -69,7 +71,9 @@ func _add_tape(center: Vector3, axis: Vector3, length: float) -> void:
 	var size := axis * stripe + across * TAPE_WIDTH + Vector3.UP * TAPE_HEIGHT
 	for i in count:
 		var offset := (i - count / 2.0 + 0.5) * stripe
-		_add(MeshFactory.box(size, _tape_materials[i % 2]), center + axis * offset)
+		var tape := MeshFactory.box(size, _tape_materials[i % 2])
+		tape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(tape, center + axis * offset)
 
 
 func _add_cone(base: Vector3) -> void:

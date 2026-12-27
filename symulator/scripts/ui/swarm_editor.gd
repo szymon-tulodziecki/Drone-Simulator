@@ -40,6 +40,10 @@ func _init() -> void:
 	column.add_child(footer)
 
 
+func show_landmarks(obstacles: Array[PackedVector2Array], helipads: Array[Vector2i]) -> void:
+	_map.show_landmarks(obstacles, helipads)
+
+
 func show_fields(fields: Array[Vector2i], selected: int) -> void:
 	_map.show_fields(fields, selected)
 

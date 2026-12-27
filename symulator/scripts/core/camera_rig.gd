@@ -29,6 +29,8 @@ func frame_arena(fields: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
+		if event.pressed:
+			get_viewport().gui_release_focus()
 		match event.button_index:
 			MOUSE_BUTTON_RIGHT:
 				_is_rotating = event.pressed

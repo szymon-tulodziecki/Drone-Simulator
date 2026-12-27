@@ -14,6 +14,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -34,6 +35,7 @@ jobs:
           unzip -qj "$templates" -d "$target"
 
       - name: Import and test
+        timeout-minutes: 10
         working-directory: symulator
         run: |
           godot --headless --import

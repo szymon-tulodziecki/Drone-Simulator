@@ -71,6 +71,10 @@ func swarm_size() -> int:
 	return int(_swarm_size.value)
 
 
+func show_landmarks(obstacles: Array[PackedVector2Array], helipads: Array[Vector2i]) -> void:
+	_map.show_landmarks(obstacles, helipads)
+
+
 func show_drones(fields: Array[Vector2i], selected_index: int) -> void:
 	_map.show_fields(fields, selected_index)
 	_position_label.text = "X %d   Y %d" % [fields[selected_index].x, fields[selected_index].y]

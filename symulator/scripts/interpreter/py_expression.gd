@@ -1,13 +1,14 @@
 class_name PyExpression
 extends RefCounted
 
-const MAX_RANGE_ITEMS := 100000
+const MAX_ITEMS := 200000
 const COMPARISONS := ["==", "!=", "<", ">", "<=", ">="]
 const KEYWORDS := [
 	"and", "or", "not", "if", "elif", "else", "for", "while", "in", "pass", "True", "False",
 ]
 
 var error := ""
+var item_count := 0
 
 var _tokenizer := PyTokenizer.new()
 var _tokens: Array[Dictionary] = []
@@ -90,13 +91,20 @@ func _number(value: Variant) -> float:
 	return 0.0
 
 
+func _reserve(items: int) -> bool:
+	item_count += items
+	if item_count > MAX_ITEMS:
+		_syntax_error("The script uses too many list items")
+	return error == ""
+
+
 func _parse_or() -> Variant:
 	var left: Variant = _parse_and()
 	while error == "" and _is_keyword("or"):
 		_advance()
 		var decided := is_truthy(left)
 		var right: Variant = _parse_operand(_parse_and, decided)
-		left = decided or is_truthy(right)
+		left = left if decided else right
 	return left
 
 
@@ -106,7 +114,7 @@ func _parse_and() -> Variant:
 		_advance()
 		var decided := not is_truthy(left)
 		var right: Variant = _parse_operand(_parse_not, decided)
-		left = not decided and is_truthy(right)
+		left = left if decided else right
 	return left
 
 
@@ -182,7 +190,10 @@ func _parse_product() -> Variant:
 
 func apply_operator(op: String, left: Variant, right: Variant) -> Variant:
 	if op == "+" and ((left is Array and right is Array) or (left is String and right is String)):
-		return left + right
+		var total: int = (
+			left.size() + right.size() if left is Array else left.length() + right.length()
+		)
+		return left + right if _reserve(total) else left
 	var a := _number(left)
 	var b := _number(right)
 	match op:
@@ -317,13 +328,11 @@ func _range(args: Array) -> Array:
 	if step == 0:
 		_runtime_error("range: step cannot be zero")
 		return items
-	var value := start
-	while (step > 0 and value < stop) or (step < 0 and value > stop):
-		if items.size() >= MAX_RANGE_ITEMS:
-			_runtime_error("range: too many items")
-			return []
-		items.append(float(value))
-		value += step
+	var count := maxi(ceili(float(stop - start) / step), 0)
+	if _skip_depth > 0 or not _reserve(count):
+		return items
+	for i in count:
+		items.append(float(start + i * step))
 	return items
 
 

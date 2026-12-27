@@ -2,6 +2,8 @@ class_name Arena
 extends RefCounted
 
 const FIELD_SIZE := 0.6
+const X_COLOR := Color("ff7272")
+const Y_COLOR := Color("74e87c")
 const DEFAULT_FIELDS := 8
 
 

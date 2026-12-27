@@ -9,7 +9,10 @@ const DRONE_COMMANDS := {
 }
 const IGNORED_COMMANDS: Array[String] = ["command", "close"]
 const FLIP_DIRECTIONS: Array[String] = ["l", "r", "f", "b"]
-const MAX_STEPS := 100000
+const MAX_STEPS := 50000
+const GROUNDED_COMMANDS: Array[String] = [
+	"takeoff", "land", "emergency", "wait", "streamon", "streamoff", "rc_control", "set_speed",
+]
 const SWARM_NAME := "swarm"
 const DRONES_NAME := "drones"
 const TAB_WIDTH := 4
@@ -27,6 +30,9 @@ var _error := ""
 var _error_line := -1
 var _current_line := -1
 var _step_count := 0
+var _max_steps := MAX_STEPS
+var _is_truncated := false
+var _airborne: Array[bool] = []
 
 var _expression := PyExpression.new()
 var _for_regex := RegEx.create_from_string("^for\\s+(\\w+)\\s+in\\s+(.+)$")
@@ -37,7 +43,12 @@ var _assign_regex := RegEx.create_from_string(
 )
 
 
-func run(source: String, drone_count := 1) -> Dictionary:
+func run(source: String, drone_count := 1, max_steps := MAX_STEPS) -> Dictionary:
+	_max_steps = max_steps
+	_is_truncated = false
+	_expression.item_count = 0
+	_airborne = []
+	_airborne.resize(drone_count)
 	_vars = {}
 	_drone_count = drone_count
 	_constructed = 0
@@ -61,6 +72,7 @@ func run(source: String, drone_count := 1) -> Dictionary:
 	return {
 		"commands": _commands, "programs": _programs, "error": _error, "error_line": _error_line,
 		"warning": _warning, "warning_line": _warning_line,
+		"truncated": _is_truncated,
 	}
 
 
@@ -120,7 +132,8 @@ func _evaluate(source: String) -> Variant:
 
 func _tick() -> bool:
 	_step_count += 1
-	if _step_count > MAX_STEPS:
+	if _step_count > _max_steps:
+		_is_truncated = true
 		_fail("Step limit exceeded (possible infinite loop)")
 	return _error == ""
 
@@ -304,6 +317,7 @@ func _emit_command(method: String, args: Array) -> void:
 		_fail("'wait' requires a positive time")
 		return
 	_warn(TelloLimits.violation(method, numbers))
+	_track_takeoff(method)
 	_emit(" ".join(parts))
 
 
@@ -346,7 +360,18 @@ func _emit_flip(direction: Variant) -> void:
 	if not (direction is String and direction in FLIP_DIRECTIONS):
 		_fail("'flip' requires 'l', 'r', 'f' or 'b'")
 		return
+	_track_takeoff("flip")
 	_emit("flip " + direction)
+
+
+func _track_takeoff(method: String) -> void:
+	for index in _targets:
+		if method == "takeoff":
+			_airborne[index] = true
+		elif method == "land" or method == "emergency":
+			_airborne[index] = false
+		elif not (_airborne[index] or method in GROUNDED_COMMANDS):
+			_warn("'%s' before takeoff()" % method)
 
 
 func _warn(message: String) -> void:

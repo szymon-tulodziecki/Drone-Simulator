@@ -4,7 +4,8 @@ extends PanelContainer
 signal layout_changed
 signal closed
 
-const STREAM_SIZE := Vector2i(960, 720)
+const ASPECT := Vector2(4.0, 3.0)
+const FRAME_TIME := 1.0 / 30.0
 const SMALL_SIZE := Vector2(320, 240)
 const LARGE_SIZE := Vector2(640, 480)
 const HEADER_HEIGHT := 34.0
@@ -18,7 +19,9 @@ const CLOSE_ICON := preload("res://assets/icons/close.svg")
 var mount: Node3D
 
 var _title := UiStyle.label("Drone camera", UiStyle.TEXT, 12)
+var _viewport := SubViewport.new()
 var _camera := Camera3D.new()
+var _frame_time_left := 0.0
 var _is_large := false
 var _is_dragging := false
 var _anchor := DOCKED
@@ -42,32 +45,43 @@ func _init() -> void:
 	header.add_child(_header_button(CLOSE_ICON, "Close the preview", closed.emit))
 	column.add_child(header)
 
-	var viewport := SubViewport.new()
-	viewport.size = STREAM_SIZE
-	viewport.msaa_3d = Viewport.MSAA_2X
-	viewport.add_child(_camera)
-	add_child(viewport)
+	_viewport.size = Vector2i(SMALL_SIZE)
+	_viewport.msaa_3d = Viewport.MSAA_4X
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_viewport.add_child(_camera)
+	add_child(_viewport)
 
 	var picture := TextureRect.new()
-	picture.texture = viewport.get_texture()
+	picture.texture = _viewport.get_texture()
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(picture)
-	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 
-	var diagonal := Vector2(STREAM_SIZE).length()
-	var half_tangent := tan(deg_to_rad(DIAGONAL_FOV / 2.0)) * STREAM_SIZE.y / diagonal
+	var half_tangent := tan(deg_to_rad(DIAGONAL_FOV / 2.0)) * ASPECT.y / ASPECT.length()
 	_camera.fov = rad_to_deg(2.0 * atan(half_tangent))
 	_camera.near = 0.02
 	_camera.far = 400.0
 	_camera.set_cull_mask_value(MeshFactory.OVERLAY_LAYER, false)
 
 
-func _process(_delta: float) -> void:
-	if mount and visible:
-		_camera.global_transform = mount.global_transform
+func _ready() -> void:
+	var environment := get_viewport().find_world_3d().environment
+	if environment:
+		_camera.environment = environment.duplicate()
+		_camera.environment.ssao_enabled = false
+
+
+func _process(delta: float) -> void:
+	if not mount or not visible:
+		return
+	_frame_time_left -= delta
+	if _frame_time_left > 0.001:
+		return
+	_frame_time_left = maxf(_frame_time_left + FRAME_TIME, 0.0)
+	_camera.global_transform = mount.global_transform
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func show_drone(drone: Drone, title: String) -> void:
@@ -80,7 +94,9 @@ func fit_into(area: Rect2, margin: float) -> void:
 	var chrome := Vector2(PADDING * 2.0, PADDING * 2.0 + HEADER_HEIGHT)
 	var available := area.size - Vector2.ONE * margin * 2.0 - chrome
 	var factor := minf(1.0, minf(available.x / wanted.x, available.y / wanted.y))
-	size = wanted * maxf(factor, 0.1) + chrome
+	var picture_size := wanted * maxf(factor, 0.1)
+	_viewport.size = Vector2i(picture_size)
+	size = picture_size + chrome
 	var inner := area.grow(-margin)
 	_free_area = Rect2(inner.position, (inner.size - size).max(Vector2.ZERO))
 	position = _free_area.position + _free_area.size * _anchor

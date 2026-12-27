@@ -34,8 +34,17 @@ var _status := UiStyle.label("Ready", UiStyle.TEXT_MUTED, 12)
 func _ready() -> void:
 	_build_layout()
 	_connect_signals()
+	_show_landmarks()
 	_show_selected_drone()
 	_update_layout()
+
+
+func _show_landmarks() -> void:
+	var lines: Array[PackedVector2Array] = []
+	for obstacle in obstacles:
+		lines.append_array(obstacle.footprint())
+	_sidebar.show_landmarks(lines, helipads.fields)
+	_swarm_editor.show_landmarks(lines, helipads.fields)
 
 
 func _build_layout() -> void:
@@ -109,6 +118,9 @@ func _update_overlays(scene_right: float) -> void:
 	var scene_visible := _toolbar.tabs.view != ViewTabs.View.CODE
 	var top_left := Vector2(_content_left(), UiStyle.TOOLBAR_HEIGHT)
 	var bottom := get_viewport().get_visible_rect().size.y - UiStyle.STATUS_BAR_HEIGHT
+	get_viewport().disable_3d = not scene_visible
+	if _toolbar.tabs.view != ViewTabs.View.SCENE:
+		_swarm_editor.hide()
 	_telemetry.visible = scene_visible and _telemetry_enabled
 	_telemetry.position = top_left + Vector2.ONE * OVERLAY_MARGIN
 	_camera_view.visible = scene_visible and _camera_enabled and not _swarm_mode
@@ -156,7 +168,7 @@ func _connect_signals() -> void:
 	_sidebar.helipads_toggled.connect(helipads.set_visible)
 	_sidebar.dimensions_toggled.connect(dimensions.set_visible)
 	_sidebar.decor_toggled.connect(decor.set_visible)
-	_sidebar.grid_size_selected.connect(grid.rebuild)
+	_sidebar.grid_size_selected.connect(_on_grid_size_selected)
 	_sidebar.trail_toggled.connect(fleet.set_trail_visible)
 	_sidebar.lengths_toggled.connect(fleet.trail.set_show_lengths)
 	_sidebar.trail_cleared.connect(fleet.trail.clear)
@@ -188,8 +200,16 @@ func _on_sidebar_toggled() -> void:
 	_update_layout()
 
 
+func _on_grid_size_selected(new_fields: int) -> void:
+	if new_fields == grid.fields:
+		_sidebar.set_grid_size(new_fields)
+	else:
+		grid.rebuild(new_fields)
+
+
 func _on_grid_rebuilt(new_fields: int) -> void:
 	if not _swarm_mode:
+		_sidebar.disable_manual_mode()
 		_single_grid = new_fields
 		_apply_single_field(_single_field.min(Vector2i.ONE * (new_fields - 1)))
 	_sidebar.set_grid_size(new_fields)

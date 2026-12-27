@@ -23,6 +23,8 @@ var selected := 0
 var _tags: Array[Label3D] = []
 var _show_trail := true
 var _cruise_speed := Drone.DEFAULT_SPEED
+var _step_mode := false
+var _touching: Dictionary[Vector2i, bool] = {}
 
 
 func _ready() -> void:
@@ -93,6 +95,7 @@ func next_step() -> void:
 
 
 func set_step_mode(enabled: bool) -> void:
+	_step_mode = enabled
 	for drone in drones:
 		drone.set_step_mode(enabled)
 
@@ -121,6 +124,7 @@ func _add_drone() -> void:
 	drone.name = "Drone%d" % (index + 1)
 	add_child(drone)
 	drone.set_cruise_speed(_cruise_speed)
+	drone.set_step_mode(_step_mode)
 	drone.collision_occurred.connect(
 		func(obstacle: String) -> void: collision_occurred.emit(index + 1, obstacle)
 	)
@@ -153,9 +157,19 @@ func _release_sync() -> void:
 func _check_crashes() -> void:
 	for i in drones.size():
 		for j in range(i + 1, drones.size()):
-			if drones[i].position.distance_to(drones[j].position) < CRASH_DISTANCE:
-				drones[i].collide_with("drone %d" % (j + 1))
-				drones[j].collide_with("drone %d" % (i + 1))
+			var pair := Vector2i(i, j)
+			if drones[i].position.distance_to(drones[j].position) >= CRASH_DISTANCE:
+				_touching.erase(pair)
+				continue
+			var is_new := not _touching.has(pair)
+			_touching[pair] = true
+			_report_crash(drones[i], j, is_new)
+			_report_crash(drones[j], i, is_new)
+
+
+func _report_crash(drone: Drone, other: int, is_new: bool) -> void:
+	if is_new or not drone.is_manual():
+		drone.collide_with("drone %d" % (other + 1))
 
 
 func _on_stream_toggled(enabled: bool, index: int) -> void:

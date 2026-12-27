@@ -2,7 +2,7 @@ class_name Drone
 extends Node3D
 
 signal position_changed(position: Vector3)
-signal segment_finished(from: Vector3, to: Vector3, command: String)
+signal segment_finished(from: Vector3, to: Vector3, command: String, length: float)
 signal collision_occurred(obstacle_name: String)
 signal was_reset
 signal stream_toggled(enabled: bool)
@@ -68,9 +68,9 @@ var _segment_speed := DEFAULT_SPEED
 var _yaw := 0.0
 var _target_yaw := 0.0
 var _segment_start := Vector3.ZERO
+var _segment_length := 0.0
 var _target := Vector3.ZERO
-var _curve_control := Vector3.ZERO
-var _curve_length := 0.0
+var _curve: ArcPath
 var _curve_progress := 0.0
 var _flip_axis := Vector3.RIGHT
 var _flip_progress := 0.0
@@ -79,6 +79,8 @@ var _rc_velocity := Vector3.ZERO
 var _rc_turn := 0.0
 var _flight_time := 0.0
 var _measured_speed := 0.0
+
+var _sweep := PhysicsShapeQueryParameters3D.new()
 
 @onready var _model: Node3D = $DroneModel
 
@@ -96,9 +98,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var previous := position
 	_update_motion(delta)
+	if previous.distance_to(position) > COLLISION_RADIUS:
+		_sweep_obstacles(previous)
 	if delta > 0.0:
 		_measured_speed = previous.distance_to(position) / delta
-	_rotors.is_powered = not _landed and _command != "emergency"
+	_rotors.is_powered = not _landed and not _is_falling()
 	if not _landed:
 		_flight_time += delta
 
@@ -154,6 +158,7 @@ func place_at(field_x: int, field_z: int) -> void:
 func reset(field_x: int, field_z: int) -> void:
 	_stop()
 	_waiting_for_step = false
+	_command = ""
 	_landed = true
 	_collided = false
 	_flight_time = 0.0
@@ -178,12 +183,21 @@ func release_sync() -> void:
 
 
 func collide_with(obstacle_name: String) -> void:
-	if _collided or _landed:
+	if _landed or (_collided and not _manual_mode):
 		return
-	_collided = true
 	if not _manual_mode:
-		_stop()
+		_collided = true
+		if not _is_falling():
+			_stop()
 	collision_occurred.emit(obstacle_name)
+
+
+func is_manual() -> bool:
+	return _manual_mode
+
+
+func _is_falling() -> bool:
+	return _command == "emergency"
 
 
 func set_step_mode(enabled: bool) -> void:
@@ -205,6 +219,7 @@ func set_manual_mode(enabled: bool) -> void:
 		return
 	_stop()
 	_waiting_for_step = false
+	_command = ""
 	_collided = false
 	if _landed:
 		position.y = GROUND_HEIGHT + TAKEOFF_HEIGHT
@@ -221,6 +236,7 @@ func _execute(command: String) -> void:
 
 	_command = command
 	_segment_start = position
+	_segment_length = 0.0
 	_segment_speed = _speed
 
 	match parts[0]:
@@ -282,6 +298,7 @@ func _speed_or_current(cm_per_second: float) -> float:
 
 func _move_to(target: Vector3) -> void:
 	_target = _above_ground(target)
+	_segment_length = _segment_start.distance_to(_target)
 	_motion = Motion.LINEAR
 
 
@@ -290,12 +307,10 @@ func _rotate_by(degrees: float) -> void:
 	_motion = Motion.ROTATION
 
 
-func _curve_through(control: Vector3, target: Vector3) -> void:
-	_curve_control = control
+func _curve_through(middle: Vector3, target: Vector3) -> void:
 	_target = _above_ground(target)
-	_curve_length = maxf(
-		_segment_start.distance_to(control) + control.distance_to(_target), 0.01
-	)
+	_curve = ArcPath.new(_segment_start, middle, target)
+	_segment_length = _curve.length
 	_curve_progress = 0.0
 	_motion = Motion.CURVE
 
@@ -305,7 +320,7 @@ func _above_ground(point: Vector3) -> Vector3:
 
 
 func _sdk_offset(x: float, y: float, z: float) -> Vector3:
-	return _to_world(Vector3(x, z, y) * CM)
+	return _to_world(Vector3(y, z, x) * CM)
 
 
 func _to_world(local: Vector3) -> Vector3:
@@ -345,7 +360,7 @@ func _process_rotation(delta: float) -> void:
 
 
 func _process_curve(delta: float) -> void:
-	_curve_progress = minf(_curve_progress + _segment_speed * delta / _curve_length, 1.0)
+	_curve_progress = minf(_curve_progress + _segment_speed * delta / maxf(_segment_length, CM), 1.0)
 	position = _curve_point(_curve_progress)
 	position_changed.emit(position)
 	if _curve_progress >= 1.0:
@@ -370,15 +385,15 @@ func _process_wait(delta: float) -> void:
 func _drift(duration: float) -> void:
 	if _landed or (_rc_velocity.is_zero_approx() and is_zero_approx(_rc_turn)):
 		return
+	var previous := position
 	position = _above_ground(position + _to_world(_rc_velocity) * duration)
+	_segment_length += previous.distance_to(position)
 	_set_yaw(_yaw + _rc_turn * duration)
 	position_changed.emit(position)
 
 
 func _curve_point(t: float) -> Vector3:
-	var a := _segment_start.lerp(_curve_control, t)
-	var b := _curve_control.lerp(_target, t)
-	return _above_ground(a.lerp(b, t))
+	return _above_ground(_curve.point(t))
 
 
 func _complete_motion() -> void:
@@ -405,13 +420,13 @@ func _finish_motion() -> void:
 		_level_model()
 		return
 	if finished == Motion.WAIT:
-		segment_finished.emit(_segment_start, position, _command)
+		segment_finished.emit(_segment_start, position, _command, _segment_length)
 		return
 	position = _target
 	if _command == "land" or _command == "emergency":
 		_landed = true
 	position_changed.emit(position)
-	segment_finished.emit(_segment_start, position, _command)
+	segment_finished.emit(_segment_start, position, _command, _segment_length)
 
 
 func _process_manual(delta: float) -> void:
@@ -442,15 +457,29 @@ func _add_collision_area() -> void:
 	area.collision_mask = OBSTACLE_LAYER
 	area.add_child(collider)
 	area.body_entered.connect(_on_body_entered)
-	area.body_exited.connect(_on_body_exited)
 	add_child(area)
+	_sweep.shape = shape
+	_sweep.collision_mask = OBSTACLE_LAYER
+
+
+func _sweep_obstacles(from: Vector3) -> void:
+	if _manual_mode or _landed or _collided or _is_falling():
+		return
+	var space := get_world_3d().direct_space_state
+	_sweep.transform = Transform3D(Basis.IDENTITY, from)
+	_sweep.motion = position - from
+	var reach := space.cast_motion(_sweep)[1]
+	if reach >= 1.0:
+		return
+	_sweep.transform.origin = from + _sweep.motion * reach
+	_sweep.motion = Vector3.ZERO
+	var hits := space.intersect_shape(_sweep, 1)
+	if hits.is_empty():
+		return
+	position = _sweep.transform.origin
+	_on_body_entered(hits[0].collider)
 
 
 func _on_body_entered(body: Node3D) -> void:
 	var course := body.get_parent() as ObstacleCourse
 	collide_with(course.display_name if course else String(body.name))
-
-
-func _on_body_exited(_body: Node3D) -> void:
-	if _manual_mode:
-		_collided = false

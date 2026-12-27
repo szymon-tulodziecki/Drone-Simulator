@@ -22,13 +22,13 @@ Drone Simulator runs `easytello`-style scripts in a 3D arena with obstacles, col
 
 - **Python scripts**: variables, lists, arithmetic, `for` / `while` loops, `if` / `elif` / `else` and the flight commands listed below. No Python installation is needed.
 - **Live validation**: errors are reported as you type and the offending line is highlighted.
-- **Collision detection**: fly through the rings cleanly; touching a rim or a pole stops the flight.
+- **Collision detection**: fly through the rings cleanly; touching a rim or a pole stops a script. Under keyboard control it is only reported.
 - **Step mode**: execute one command at a time.
 - **Keyboard control**: fly the drone by hand.
 - **Drone camera**: a live first-person preview, like the Tello video stream.
 - **Telemetry**: battery, height, speed, yaw and flight time.
 - **Swarm mode**: fly up to 6 drones at once on a separate 16×16 grid.
-- **Tello limits**: a warning when a real Tello would reject a command, for example a move shorter than 20 cm.
+- **Tello limits**: a warning when a real Tello would reject a command, for example a move shorter than 20 cm or one before `takeoff()`.
 - **Flight trail**: every segment is drawn with its direction and length in centimeters.
 - **Split view**: edit the code next to the 3D scene and drag the divider to resize or collapse either side.
 - **Configurable arena**: 8×8 or 16×16 numbered fields, optional obstacles, helipads, dimensions and decorations.
@@ -77,8 +77,8 @@ Click a field on the map in the sidebar, or drag the drone there, to set the sta
 | `forward(d)` / `back(d)` | cm | Move along facing direction |
 | `left(d)` / `right(d)` | cm | Strafe |
 | `cw(deg)` / `ccw(deg)` | degrees | Rotate clockwise / counter-clockwise |
-| `go(x, y, z, speed)` | cm, cm/s | Move to a relative point |
-| `curve(x1, y1, z1, x2, y2, z2, speed)` | cm, cm/s | Fly a curved path through two relative points |
+| `go(x, y, z, speed)` | cm, cm/s | Move to a relative point: x forward, y left, z up |
+| `curve(x1, y1, z1, x2, y2, z2, speed)` | cm, cm/s | Fly an arc through the first relative point to the second, with the same axes as `go` |
 | `set_speed(s)` | cm/s | Set flight speed |
 | `flip(d)` | `'l'`, `'r'`, `'f'`, `'b'` | Flip left, right, forward or back |
 | `rc_control(a, b, c, d)` | -100 to 100 | Set right, forward, up and clockwise speed, applied during `wait()` |
@@ -96,7 +96,7 @@ The trail shows the path of the drone, with the direction and length of every se
 
 ### Drone camera
 
-The preview is docked in the bottom right corner. Drag it anywhere over the scene, double-click it to dock it again, and use the buttons in its corner to enlarge or close it. The picture uses the 82.6° field of view of the Tello and leaves out the flight trail and labels.
+The preview is docked in the bottom right corner. Drag it anywhere over the scene, double-click it to dock it again, and use the buttons in its corner to enlarge or close it. The picture uses the 82.6° field of view of the Tello and leaves out the flight trail and floating labels. The field numbers painted on the floor stay visible.
 
 ### Swarm mode
 
@@ -129,7 +129,7 @@ swarm.land()
 | **Scene / Code / Split** | Switch the view |
 | **Step mode** | Toggle step-by-step execution |
 | **Next step** | Execute the next command immediately, without checking for collisions along the way |
-| **Run** | Run the whole script |
+| **Run** | Run the whole script. In step mode, load it and wait for **Next step** |
 | **Reset** | Return the drone to its start position |
 
 In the split view, drag the divider to resize the panes. Drag it to an edge to collapse a pane, or double-click it to restore equal halves.

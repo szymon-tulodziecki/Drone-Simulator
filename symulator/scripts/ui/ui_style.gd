@@ -130,6 +130,8 @@ static func spin_box(minimum: float, maximum: float, step: float, value: float) 
 	result.step = step
 	result.value = value
 	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var editor := result.get_line_edit()
+	result.value_changed.connect(func(_value: float) -> void: editor.release_focus.call_deferred())
 	return result
 
 

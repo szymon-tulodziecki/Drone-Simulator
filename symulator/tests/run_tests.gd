@@ -10,17 +10,19 @@ const VALID_SCRIPTS := [
 	["x = 0\nif x != 0 and 5 / x > 1:\n    d.up(1)\nd.land()", ["land"]],
 	["if not 1 == 2 and 0 < 1 < 2:\n    pass\nd.up(min(5, 3, 4))", ["up 3"]],
 	["for i in range(2):\n    if i == 1:\n        d.up(1)\n    else:\n        d.up(2)\nd.land()", ["up 2", "up 1", "land"]],
+	["n = 0 or 50\nd.up(n)\nd.up(3 and 7)\nif not (0 or []):\n    d.up(1)", ["up 50", "up 7", "up 1"]],
 	["d.go(1, 2, 3, 4)\nd.curve(50, 50, 8, 0, 100, 15, 50)", ["go 1 2 3 4", "curve 50 50 8 0 100 15 50"]],
 	["import time\nd.streamon()\nd.flip('l')\nd.rc_control(0, 50, 0, 0)\ntime.sleep(1.5)\nd.wait(2)\nd.streamoff()", ["streamon", "flip l", "rc_control 0 50 0 0", "wait 1.5", "wait 2.0", "streamoff"]],
 ]
 const LIMIT_SCRIPTS := [
-	["d.up(20)\nd.go(0, 100, 0, 50)\nd.curve(50, 50, 8, 0, 100, 15, 50)", -1],
-	["d.up(20)\nd.up(10)", 1], ["d.cw(400)", 0], ["d.set_speed(150)", 0],
+	["d.takeoff()\nd.up(20)\nd.go(0, 100, 0, 50)\nd.curve(50, 50, 8, 0, 100, 15, 50)", -1],
+	["d.takeoff()\nd.up(20)\nd.up(10)", 2], ["d.up(50)", 0], ["d.takeoff()\nd.land()\nd.flip('l')", 2], ["d.cw(400)", 0], ["d.set_speed(150)", 0],
 	["d.go(5, 5, 5, 50)", 0], ["d.go(50, 0, 0, 200)", 0], ["d.curve(20, 20, 0, 40, 0, 0, 30)", 0],
 ]
 const INVALID_SCRIPTS := [
 	["d.up(x)", 0], ["d.up()", 0], ["foo bar", 0], ["d.up(5 / 0)", 0], ["d.up((5)", 0],
 	["d.up(5 5)", 0], ["d.up('a')", 0], ["d.up(abs())", 0], ["d.flip(1)", 0], ["d.flip('x')", 0], ["d.dance()", 0], ["1x = 5", 0],
+	["a = [1]\nwhile True:\n    a = a + a", 2], ["s = 'a'\nwhile True:\n    s = s + s", 2], ["while True:\n    b = range(100000)", 1], ["a = range(999999999)", 0],
 	["while True:\n    x = 1", 1], ["d.land()\nif 1 > 0\n    d.up(1)", 1],
 	["d.up(1)\n    d.up(2)", 1], ["for i in range(2):\nd.up(1)", 0], ["else:\n    d.up(1)", 0],
 ]
@@ -34,7 +36,12 @@ var _collisions: Array[String] = []
 
 func _initialize() -> void:
 	_test_interpreter()
-	_main = load("res://scenes/main.tscn").instantiate()
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	if scene == null:
+		printerr("FAIL: the main scene does not load")
+		quit(1)
+		return
+	_main = scene.instantiate()
 	root.add_child(_main)
 	_run_scene_tests()
 
@@ -68,12 +75,17 @@ func _run_scene_tests() -> void:
 	await _test_flights()
 	await _test_tello_features()
 	await _test_collisions()
+	await _test_curve()
+	await _test_crash_details()
+	await _test_live_check()
+	await _test_rendering()
 	await _test_scroll()
 	await _test_split()
 	await _test_camera_window()
 	await _test_start_map()
 	await _test_rotors()
 	await _test_swarm()
+	await _test_swarm_steps()
 	print("%d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -98,9 +110,9 @@ func _test_flights() -> void:
 	await _fly(["takeoff", "forward 60", "ccw 90", "forward 60", "back 60", "cw 90", "back 60", "land"], start)
 	_check(_drone.position.is_equal_approx(start), "round trip returns to the start: %s" % _drone.position)
 	await _fly(["takeoff", "go 30 40 20 50", "down 500"], start)
-	_check(_drone.position.is_equal_approx(start + Vector3(0.3, 0, 0.4)), "go and ground limit: %s" % _drone.position)
+	_check(_drone.position.is_equal_approx(start + Vector3(0.4, 0, 0.3)), "go and ground limit: %s" % _drone.position)
 	_drone.set_cruise_speed(5.0)
-	await _fly(["takeoff", "forward 37", "set_speed 100", "curve 20 20 0 0 40 0 60"], start)
+	await _fly(["takeoff", "forward 37", "set_speed 100", "curve 20 20 0 40 0 0 60"], start)
 	_check(_drone.position.is_equal_approx(start + Vector3(0, 0.8, 0.77)), "fast flight is exact: %s" % _drone.position)
 	_drone.set_cruise_speed(Drone.DEFAULT_SPEED)
 
@@ -342,3 +354,119 @@ func _test_rotors() -> void:
 	for i in 90:
 		await process_frame
 	_check(is_zero_approx(rotors._throttle), "rotors stop after landing")
+
+
+func _test_curve() -> void:
+	var start := Vector3(2.7, 0.05, 0.3)
+	var middle := start + Vector3(0.5, 0.8, 0.5)
+	var nearest := [INF]
+	var track := func(at: Vector3) -> void: nearest[0] = minf(nearest[0], at.distance_to(middle))
+	_drone.position_changed.connect(track)
+	await _fly(["takeoff", "curve 50 50 0 100 0 0 60"], start)
+	_drone.position_changed.disconnect(track)
+	_check(nearest[0] < 0.01, "a curve passes through its first point: %f" % nearest[0])
+	_check(_drone.position.is_equal_approx(start + Vector3(0, 0.8, 1.0)), "a curve ends at its second point: %s" % _drone.position)
+	var trail: FlightTrail = _main.get_node("Fleet").trail
+	_check(trail._labels.back().text == "157 cm", "a curve is labelled with its length: %s" % trail._labels.back().text)
+	var straight := ArcPath.new(Vector3.ZERO, Vector3.RIGHT, Vector3.RIGHT * 3.0)
+	_check(straight.point(0.5).is_equal_approx(Vector3.RIGHT * 1.5) and is_equal_approx(straight.length, 3.0), "a straight curve works")
+
+
+func _test_crash_details() -> void:
+	var ui: MainUi = _main.get_node("UI")
+	await _fly(["up 20", "emergency"], Vector3(3.6, 2.3, 2.7))
+	_check(_collisions.size() > 0 and is_equal_approx(_drone.position.y, 0.05), "an emergency fall ends on the ground: %s" % _drone.position)
+	ui._sidebar._manual_switch.button_pressed = true
+	await physics_frame
+	await physics_frame
+	_check(_drone._rotors.is_powered, "keyboard control restarts the rotors")
+	ui._sidebar._grid_buttons[16].pressed.emit()
+	_check(not _drone.is_manual(), "changing the grid ends keyboard control")
+	ui._sidebar._grid_buttons[8].pressed.emit()
+	_drone.set_cruise_speed(5.0)
+	Engine.max_physics_steps_per_frame = 1
+	_drone.reset(0, 0)
+	_collisions.clear()
+	await physics_frame
+	await physics_frame
+	_drone.position = Vector3(3.3, 1.0, 1.2)
+	_drone._landed = false
+	_drone.queue_command("left 100")
+	_drone._process(0.0)
+	_drone._process(0.12)
+	_check(_collisions == ["the ring wall"], "a fast drone cannot jump over a pole: %s" % [_collisions])
+	Engine.max_physics_steps_per_frame = 8
+	_drone.set_cruise_speed(Drone.DEFAULT_SPEED)
+	_drone.reset(0, 0)
+
+
+func _test_live_check() -> void:
+	var ui: MainUi = _main.get_node("UI")
+	var panel := ui._code_panel
+	panel._editor.text = "while 1 < 2:\n    x = 1"
+	var before := Time.get_ticks_msec()
+	panel._check()
+	_check(Time.get_ticks_msec() - before < 300, "live checks of endless loops are short")
+	_check(panel._message.text.contains("never ends"), "endless loops are reported: " + panel._message.text)
+	panel._editor.text = ""
+	var editor := ui._sidebar._swarm_size.get_line_edit()
+	ui._sidebar._swarm_box.show()
+	editor.grab_focus()
+	_check(root.gui_get_focus_owner() == editor, "the field has the focus")
+	await _mouse_button(Vector2(700, 200), true)
+	await _mouse_button(Vector2(700, 200), false)
+	_check(root.gui_get_focus_owner() == null, "clicking the scene releases the focus")
+	ui._sidebar._swarm_box.hide()
+
+
+func _test_rendering() -> void:
+	var ui: MainUi = _main.get_node("UI")
+	ui._toolbar.tabs.select(ViewTabs.View.CODE)
+	_check(root.disable_3d, "the code view does not render the scene")
+	ui._toolbar.tabs.select(ViewTabs.View.SCENE)
+	_check(not root.disable_3d, "the scene view renders the scene")
+	_check(ui._camera_view._viewport.size == Vector2i(320, 240), "the preview renders at its displayed size: %s" % ui._camera_view._viewport.size)
+	var yard: Node = _main.get_node("IndustrialYard")
+	_check(yard.find_children("*", "MeshInstance3D", true, false).size() < 150, "the yard is batched")
+	var lines: Array[PackedVector2Array] = ui._sidebar._map._obstacles
+	_check(lines.size() == 11 and is_equal_approx(lines[0][0].x, 0.415), "the map shows the real obstacles: %s" % [lines])
+	_check(_main.get_node("Dimensions").get_child(0).position.is_equal_approx(Vector3(0.415, 2.4, 2.215)), "labels follow the obstacles")
+
+
+func _test_swarm_steps() -> void:
+	var ui: MainUi = _main.get_node("UI")
+	var fleet: Fleet = _main.get_node("Fleet")
+	ui._toolbar.enable_step_mode()
+	ui._on_swarm_toggled(true)
+	ui._apply_swarm_fields([Vector2i(9, 2), Vector2i(12, 2)])
+	fleet.load_programs([["takeoff", "sync", "forward 60", "up 40"], ["takeoff", "sync", "forward 60", "up 40"]])
+	fleet.set_step_mode(true)
+	fleet.next_step()
+	fleet.next_step()
+	for i in 90:
+		await physics_frame
+	_check(fleet.pending_steps() == 2, "new drones wait between steps: %d" % fleet.pending_steps())
+	ui._toolbar._step_switch.button_pressed = false
+	ui._on_swarm_edit_requested()
+	ui._toolbar.tabs.select(ViewTabs.View.CODE)
+	_check(not ui._swarm_editor.visible, "the code view hides the swarm map")
+	ui._toolbar.tabs.select(ViewTabs.View.SCENE)
+
+	ui._apply_swarm_fields([Vector2i(9, 2), Vector2i(12, 2)])
+	var hits: Array[int] = []
+	var record := func(number: int, _obstacle: String) -> void: hits.append(number)
+	fleet.collision_occurred.connect(record)
+	fleet.select(0)
+	fleet.current().set_manual_mode(true)
+	var home := fleet.drones[0].position
+	for i in 2:
+		fleet.drones[0].position = fleet.drones[1].position + Vector3(0.1, 0, 0)
+		await process_frame
+		await process_frame
+		await process_frame
+		fleet.drones[0].position = home
+		await process_frame
+		await process_frame
+	_check(hits == [1, 1], "every manual crash is reported once: %s" % [hits])
+	fleet.collision_occurred.disconnect(record)
+	ui._on_swarm_toggled(false)

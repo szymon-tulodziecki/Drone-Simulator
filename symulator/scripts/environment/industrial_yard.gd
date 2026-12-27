@@ -29,7 +29,7 @@ const CONTAINER_ROWS := [
 	[Vector3(28.0, 0.0, -8.0), 90.0, 3, 2], [Vector3(29.0, 0.0, 14.0), 90.0, 2, 3],
 	[Vector3(-10.0, 0.0, 29.0), 0.0, 3, 2], [Vector3(13.0, 0.0, 29.0), 0.0, 2, 3],
 ]
-const BARRIER_MODEL := preload("res://assets/models/road_barrier/concrete_road_barrier.gltf")
+const BARRIER_MESH := preload("res://assets/models/road_barrier/road_barrier.res")
 const BARREL_MODEL := preload("res://assets/models/traffic_barrel.glb")
 const BARREL_SCALE := 1.3
 
@@ -65,6 +65,7 @@ func _ready() -> void:
 	for x: float in [-13.0, 13.0]:
 		for z: float in [-13.0, 13.0]:
 			_add_floodlight(Vector3(x, 0.0, z))
+	MeshBatcher.merge(self)
 	_add_barriers()
 
 
@@ -123,16 +124,21 @@ func _beam(parent: Node3D, from: Vector3, to: Vector3, width: float, surface: Ma
 	beam.basis = MeshFactory.basis_along(to - from)
 
 
+func _flat_box(size: Vector3, at: Vector3, surface: Material) -> void:
+	var box := _box(self, size, at, surface)
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _add_ground() -> void:
 	var asphalt := MeshFactory.asphalt(ASPHALT_COLOR, 5.0)
-	_box(self, Vector3(GROUND_SIZE, 0.1, GROUND_SIZE), Vector3.DOWN * 0.05, asphalt)
+	_flat_box(Vector3(GROUND_SIZE, 0.1, GROUND_SIZE), Vector3.DOWN * 0.05, asphalt)
 	for side: float in [-1.0, 1.0]:
-		_box(self, Vector3(27.0, 0.01, 0.14), Vector3(0.0, 0.005, side * 13.5), _solid(SAFETY_COLOR))
-		_box(self, Vector3(0.14, 0.01, 27.0), Vector3(side * 13.5, 0.005, 0.0), _solid(SAFETY_COLOR))
+		_flat_box(Vector3(27.0, 0.01, 0.14), Vector3(0.0, 0.005, side * 13.5), _solid(SAFETY_COLOR))
+		_flat_box(Vector3(0.14, 0.01, 27.0), Vector3(side * 13.5, 0.005, 0.0), _solid(SAFETY_COLOR))
 		for i in 28:
 			var offset := (i - 13.5) * 4.0
-			_box(self, Vector3(1.8, 0.01, 0.14), Vector3(offset, 0.005, side * 16.0), _solid(LINE_COLOR))
-			_box(self, Vector3(0.14, 0.01, 1.8), Vector3(side * 16.0, 0.005, offset), _solid(LINE_COLOR))
+			_flat_box(Vector3(1.8, 0.01, 0.14), Vector3(offset, 0.005, side * 16.0), _solid(LINE_COLOR))
+			_flat_box(Vector3(0.14, 0.01, 1.8), Vector3(side * 16.0, 0.005, offset), _solid(LINE_COLOR))
 
 
 func _add_container_row(at: Vector3, turn: float, columns: int, max_levels: int) -> void:
@@ -191,16 +197,18 @@ func _add_warehouse(at: Vector3, turn: float, size: Vector3, facade: Material) -
 
 func _add_window(building: Node3D, center: Vector3, size: Vector2) -> void:
 	var frame := _paint(DARK_STEEL_COLOR)
-	_box(building, Vector3(size.x, size.y, 0.12), center, _glow(WINDOW_COLOR))
+	var parts: Array[MeshInstance3D] = [_box(building, Vector3(size.x, size.y, 0.12), center, _glow(WINDOW_COLOR))]
 	for side: float in [-0.5, 0.0, 0.5]:
 		var thickness := 0.06 if side == 0.0 else 0.14
-		_box(
+		parts.append(_box(
 			building, Vector3(size.x + 0.14, thickness, 0.24), center + Vector3.UP * side * size.y, frame
-		)
+		))
 	var panes := int(size.x / 0.8)
 	for i in panes + 1:
 		var x := (float(i) / panes - 0.5) * size.x
-		_box(building, Vector3(0.07, size.y, 0.2), center + Vector3.RIGHT * x, frame)
+		parts.append(_box(building, Vector3(0.07, size.y, 0.2), center + Vector3.RIGHT * x, frame))
+	for part in parts:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _add_chimney(at: Vector3, height: float) -> void:
@@ -298,11 +306,15 @@ func _add_floodlight(at: Vector3) -> void:
 func _add_barriers() -> void:
 	for side: float in [-1.0, 1.0]:
 		for offset: float in [-9.0, -6.6, -4.2, 4.2, 6.6, 9.0]:
-			_add_model(BARRIER_MODEL, 1.0, Vector3(offset, 0.0, side * 14.6), 0.0)
-			_add_model(BARRIER_MODEL, 1.0, Vector3(side * 14.6, 0.0, offset), 90.0)
+			_add_barrier(Vector3(offset, 0.0, side * 14.6), 0.0)
+			_add_barrier(Vector3(side * 14.6, 0.0, offset), 90.0)
 		for offset: float in [-2.4, 2.4]:
 			_add_model(BARREL_MODEL, BARREL_SCALE, Vector3(offset, 0.0, side * 14.6), 0.0)
 			_add_model(BARREL_MODEL, BARREL_SCALE, Vector3(side * 14.6, 0.0, offset), 0.0)
+
+
+func _add_barrier(at: Vector3, turn: float) -> void:
+	_group(at, turn).add_child(MeshFactory.instance(BARRIER_MESH, null))
 
 
 func _add_model(scene: PackedScene, scale_factor: float, at: Vector3, turn: float) -> void:

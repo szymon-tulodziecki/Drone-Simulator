@@ -27,16 +27,20 @@ const KEYWORDS := [
 	"and", "or", "not", "True", "False", "range",
 ]
 
+const CHECK_DELAY := 0.3
+const CHECK_STEPS := 3000
+
 var drone_count := 1:
 	set(value):
 		drone_count = value
 		_editor.placeholder_text = PLACEHOLDER if value == 1 else SWARM_PLACEHOLDER
 		if _editor.text != "":
-			compile()
+			_check()
 
 var _editor := CodeEdit.new()
 var _message := UiStyle.label("Paste or type a flight script", UiStyle.TEXT_MUTED, 13)
 var _interpreter := PyInterpreter.new()
+var _check_timer := Timer.new()
 
 
 func _init() -> void:
@@ -59,13 +63,32 @@ func _init() -> void:
 	)
 	_editor.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	_editor.add_theme_color_override("font_color", UiStyle.TEXT)
-	_editor.text_changed.connect(compile)
+	_check_timer.wait_time = CHECK_DELAY
+	_check_timer.one_shot = true
+	_check_timer.timeout.connect(_check)
+	add_child(_check_timer)
+	_editor.text_changed.connect(_check_timer.start)
 	box.add_child(_editor)
 	box.add_child(_message)
 
 
 func compile() -> Dictionary:
+	_check_timer.stop()
 	var result := _interpreter.run(_editor.text, drone_count)
+	_show_result(result)
+	return result
+
+
+func _check() -> void:
+	var result := _interpreter.run(_editor.text, drone_count, CHECK_STEPS)
+	if result.truncated:
+		_highlight_line(-1, Color.TRANSPARENT)
+		_show_message("The script is long or never ends. Run checks it in full.", UiStyle.TEXT_MUTED)
+	else:
+		_show_result(result)
+
+
+func _show_result(result: Dictionary) -> void:
 	if result.error != "":
 		_highlight_line(result.error_line, UiStyle.ERROR_LINE)
 		_show_message(_with_line(result.error, result.error_line), UiStyle.ERROR)
@@ -78,7 +101,6 @@ func compile() -> Dictionary:
 	else:
 		_highlight_line(-1, Color.TRANSPARENT)
 		_show_message("Code is valid (%d commands)" % result.commands.size(), UiStyle.SUCCESS)
-	return result
 
 
 func _with_line(message: String, line: int) -> String:

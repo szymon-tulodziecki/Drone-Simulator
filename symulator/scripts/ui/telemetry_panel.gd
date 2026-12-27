@@ -6,6 +6,7 @@ const LOW_BATTERY := 20
 
 var drone: Drone
 
+var _is_battery_low := false
 var _title := UiStyle.label("", UiStyle.TEXT, 15)
 var _values: Dictionary[String, Label] = {}
 
@@ -42,11 +43,18 @@ func _process(_delta: float) -> void:
 		return
 	var state := drone.telemetry()
 	_values["Battery"].text = "%d%%" % state.battery
-	_values["Battery"].add_theme_color_override(
-		"font_color", UiStyle.ERROR if state.battery < LOW_BATTERY else UiStyle.TEXT
-	)
+	_mark_battery(state.battery < LOW_BATTERY)
 	_values["Height"].text = "%d cm" % state.height
 	_values["Speed"].text = "%d cm/s" % state.speed
 	_values["Yaw"].text = "%d°" % state.yaw
 	@warning_ignore("integer_division")
 	_values["Flight time"].text = "%d:%02d" % [state.time / 60, state.time % 60]
+
+
+func _mark_battery(is_low: bool) -> void:
+	if is_low == _is_battery_low:
+		return
+	_is_battery_low = is_low
+	_values["Battery"].add_theme_color_override(
+		"font_color", UiStyle.ERROR if is_low else UiStyle.TEXT
+	)

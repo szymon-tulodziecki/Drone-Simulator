@@ -17,6 +17,7 @@ var is_recording := true
 var _points: Array[Vector3] = []
 var _labels: Array[Label3D] = []
 var _show_lengths := true
+var _segment_first_point := 0
 var _line := ImmediateMesh.new()
 var _segments := Node3D.new()
 var _arrow_material := MeshFactory.unshaded_material(LINE_COLOR)
@@ -36,6 +37,7 @@ func clear() -> void:
 		segment.queue_free()
 	_labels.clear()
 	_points.clear()
+	_segment_first_point = 0
 	_line.clear_surfaces()
 
 
@@ -63,15 +65,21 @@ func _redraw_line() -> void:
 	_line.surface_end()
 
 
-func _on_segment_finished(from: Vector3, to: Vector3, command: String) -> void:
-	if not is_recording or from.distance_to(to) < MIN_SEGMENT_LENGTH:
+@warning_ignore("integer_division")
+func _on_segment_finished(from: Vector3, to: Vector3, command: String, length: float) -> void:
+	var middle := (from + to) / 2.0
+	var is_curved := command.begins_with("curve") or command.begins_with("wait")
+	if is_curved and not _points.is_empty():
+		middle = _points[(_segment_first_point + _points.size()) / 2]
+	_segment_first_point = maxi(_points.size() - 1, 0)
+	if not is_recording or length < MIN_SEGMENT_LENGTH:
 		return
-	if command.begins_with("curve") or command.begins_with("wait"):
+	if is_curved:
 		_add_arrow_head(to, _end_tangent(to - from))
 	else:
 		_add_shaft(from, to)
 		_add_arrow_head(to, to - from)
-		_add_length_label(from, to)
+	_add_length_label(middle, length)
 
 
 func _add_shaft(from: Vector3, to: Vector3) -> void:
@@ -92,10 +100,10 @@ func _add_arrow_head(tip: Vector3, direction: Vector3) -> void:
 	_segments.add_child(head)
 
 
-func _add_length_label(from: Vector3, to: Vector3) -> void:
-	var text := "%d cm" % roundi(from.distance_to(to) * 100.0)
+func _add_length_label(middle: Vector3, length: float) -> void:
+	var text := "%d cm" % roundi(length * 100.0)
 	var label := MeshFactory.label(text, LABEL_COLOR, 64, 0.002)
-	label.position = (from + to) / 2.0 + LABEL_OFFSET
+	label.position = middle + LABEL_OFFSET
 	label.visible = _show_lengths
 	MeshFactory.mark_as_overlay(label)
 	_segments.add_child(label)

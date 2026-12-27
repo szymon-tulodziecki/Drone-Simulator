@@ -5,14 +5,6 @@ signal fields_changed(fields: Array[Vector2i])
 signal drone_selected(index: int)
 
 const LARGE_CELL := 18.0
-const OBSTACLE_LINES := [
-	[Vector2(0.415, 2.215), Vector2(0.415, 3.185)],
-	[Vector2(0.415, 3.185), Vector2(1.385, 3.185)],
-	[Vector2(3.6, 1.2), Vector2(3.6, 4.2)],
-]
-const HELIPADS: Array[Vector2i] = [Vector2i(1, 2), Vector2i(4, 1)]
-const X_COLOR := Color("ff7272")
-const Y_COLOR := Color("74e87c")
 
 var fields: Array[Vector2i] = []
 var side := SwarmFormation.GRID_FIELDS:
@@ -21,6 +13,8 @@ var side := SwarmFormation.GRID_FIELDS:
 		queue_redraw()
 
 var _margin: float
+var _obstacles: Array[PackedVector2Array] = []
+var _helipads: Array[Vector2i] = []
 var _selected := 0
 var _dragged := -1
 var _hovered_field := Vector2i(-1, -1)
@@ -30,6 +24,12 @@ func _init(extent := 440.0, margin := 24.0) -> void:
 	custom_minimum_size = Vector2.ONE * extent
 	_margin = margin
 	mouse_exited.connect(_on_mouse_exited)
+
+
+func show_landmarks(obstacles: Array[PackedVector2Array], helipads: Array[Vector2i]) -> void:
+	_obstacles = obstacles
+	_helipads = helipads
+	queue_redraw()
 
 
 func show_fields(new_fields: Array[Vector2i], selected: int) -> void:
@@ -58,8 +58,7 @@ func _field_at(point: Vector2) -> Vector2i:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		_hovered_field = _field_at(event.position)
-		queue_redraw()
+		_hover(_field_at(event.position))
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		var field := _field_at(event.position)
 		if event.pressed:
@@ -89,7 +88,13 @@ func _drop(field: Vector2i) -> void:
 
 
 func _on_mouse_exited() -> void:
-	_hovered_field = Vector2i(-1, -1)
+	_hover(Vector2i(-1, -1))
+
+
+func _hover(field: Vector2i) -> void:
+	if field == _hovered_field:
+		return
+	_hovered_field = field
 	queue_redraw()
 
 
@@ -100,17 +105,17 @@ func _draw() -> void:
 		for y in side:
 			var color := UiStyle.CARD if (x + y) % 2 == 0 else UiStyle.FIELD
 			var field := Vector2i(x, y)
-			if HELIPADS.has(field):
+			if _helipads.has(field):
 				color = Color(UiStyle.WARNING, 0.35)
 			if field == _hovered_field:
 				color = UiStyle.HOVER.lightened(0.15)
 			draw_rect(Rect2(origin + Vector2(field) * cell, Vector2.ONE * (cell - 1.0)), color)
 	var label_step := 1 if cell >= LARGE_CELL else 3
 	for i in range(0, side, label_step):
-		_draw_text(str(i), origin + Vector2((i + 0.5) * cell, -_margin * 0.42), X_COLOR, 11)
-		_draw_text(str(i), origin + Vector2(-_margin * 0.5, (i + 0.5) * cell), Y_COLOR, 11)
+		_draw_text(str(i), origin + Vector2((i + 0.5) * cell, -_margin * 0.42), Arena.X_COLOR, 11)
+		_draw_text(str(i), origin + Vector2(-_margin * 0.5, (i + 0.5) * cell), Arena.Y_COLOR, 11)
 	var scale_factor := cell / Arena.FIELD_SIZE
-	for line: Array in OBSTACLE_LINES:
+	for line in _obstacles:
 		draw_line(
 			origin + line[0] * scale_factor, origin + line[1] * scale_factor,
 			UiStyle.ERROR, 3.0, true
