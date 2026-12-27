@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://c4drnrings002"]
+
+[ext_resource type="Script" path="res://scripts/environment/obstacle_course.gd" id="1_course"]
+[ext_resource type="Script" path="res://scripts/environment/pole_obstacle.gd" id="2_pole"]
+[ext_resource type="Script" path="res://scripts/environment/ring_obstacle.gd" id="3_ring"]
+
+[node name="RingWall" type="Node3D"]
+script = ExtResource("1_course")
+display_name = "the ring wall"
+
+[node name="Pole1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 0.95, 1.2)
+script = ExtResource("2_pole")
+height = 1.9
+
+[node name="Pole2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 0.95, 4.2)
+script = ExtResource("2_pole")
+height = 1.9
+
+[node name="Crossbar" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 3.6, 1.9, 2.7)
+script = ExtResource("2_pole")
+height = 3.0
+radius = 0.02
+
+[node name="UpperRing1" type="StaticBody3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 3.6, 1.52, 1.67)
+script = ExtResource("3_ring")
+
+[node name="UpperRing2" type="StaticBody3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 3.6, 1.52, 2.37)
+script = ExtResource("3_ring")
+
+[node name="UpperRing3" type="StaticBody3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 3.6, 1.52, 3.07)
+script = ExtResource("3_ring")
+
+[node name="UpperRing4" type="StaticBody3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 3.6, 1.52, 3.77)
+script = ExtResource("3_ring")
+
+[node name="LowerRing1" type="StaticBody3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 3.6, 0.9138, 2.02)
+script = ExtResource("3_ring")
+
+[node name="LowerRing2" type="StaticBody3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 3.6, 0.9138, 2.72)
+script = ExtResource("3_ring")
+
+[node name="LowerRing3" type="StaticBody3D" parent="."]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 3.6, 0.9138, 3.42)
+script = ExtResource("3_ring")

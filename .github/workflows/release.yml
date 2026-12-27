@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.6"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          editor="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          curl -fsSLO --retry 3 "$base/$editor"
+          curl -fsSLO --retry 3 "$base/$templates"
+          curl -fsSLO --retry 3 "$base/SHA512-SUMS.txt"
+          grep -E " (${editor}|${templates})\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor"
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          target="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$target"
+          unzip -qj "$templates" -d "$target"
+
+      - name: Import and test
+        timeout-minutes: 10
+        working-directory: symulator
+        run: |
+          godot --headless --import
+          godot --headless --fixed-fps 60 --script res://tests/run_tests.gd
+
+      - name: Export
+        working-directory: symulator
+        run: |
+          mkdir -p build
+          godot --headless --export-release "Windows Desktop" build/DroneSimulator.exe
+          godot --headless --export-release "Linux" build/DroneSimulator.x86_64
+          tar -C build -czf build/DroneSimulator-linux.tar.gz DroneSimulator.x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroneSimulator
+          path: |
+            symulator/build/DroneSimulator.exe
+            symulator/build/DroneSimulator-linux.tar.gz
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --generate-notes \
+            symulator/build/DroneSimulator.exe \
+            symulator/build/DroneSimulator-linux.tar.gz

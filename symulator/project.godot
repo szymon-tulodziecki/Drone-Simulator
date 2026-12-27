@@ -1,19 +1,18 @@
-; Engine configuration file.
-; It's best edited using the editor UI and not directly,
-; since the parameters that go here are not all obvious.
-;
-; Format:
-;   [section] ; section goes between []
-;   param=value ; assign values to parameters
-
 config_version=5
 
 [application]
 
-config/name="Symulator"
+config/name="Drone Simulator"
+config/description="DJI Tello flight simulator that runs easytello-style Python scripts."
 run/main_scene="uid://drtxvkjdn1n7m"
 config/features=PackedStringArray("4.6", "Forward Plus")
-config/icon="res://IKONA.png"
+config/icon="res://assets/icon/icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/mode=2
 
 [physics]
 
@@ -21,4 +20,5 @@ config/icon="res://IKONA.png"
 
 [rendering]
 
-rendering_device/driver.windows="d3d12"
+rendering_device/driver.windows="vulkan"
+anti_aliasing/quality/msaa_3d=2

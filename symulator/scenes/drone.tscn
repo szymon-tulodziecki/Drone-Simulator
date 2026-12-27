@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" uid="uid://bw75gjhcqiy1x" path="res://assets/models/dji_tello.obj" id="2_1bvp3"]
+[ext_resource type="Script" uid="uid://b2h4mpp137wmp" path="res://scripts/drone/drone.gd" id="2_7mycd"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_efxa6"]
+albedo_color = Color(0.92, 0.92, 0.92, 1)
+roughness = 0.7
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dg77c"]
+albedo_color = Color(0.68675655, 0.18485624, 0.22677857, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ycdy4"]
+albedo_color = Color(0.33920363, 0.7308224, 1.1551381e-06, 1)
+metallic_specular = 1.0
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_w48qg"]
+albedo_color = Color(0.13, 0.13, 0.14, 1)
+metallic = 0.3
+roughness = 0.45
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_vivmo"]
+albedo_color = Color(0.6, 0.6, 0.62, 1)
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2cqfq"]
+albedo_color = Color(0.05, 0.05, 0.06, 1)
+metallic = 0.6
+roughness = 0.15
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yaehf"]
+albedo_color = Color(0.22, 0.22, 0.24, 1)
+roughness = 0.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_074og"]
+albedo_color = Color(0.45, 0.45, 0.47, 1)
+metallic = 0.2
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cegan"]
+albedo_color = Color(0.08, 0.08, 0.09, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_82xsv"]
+albedo_color = Color(0.78, 0.78, 0.8, 1)
+roughness = 0.4
+
+[node name="Drone" type="Node3D"]
+script = ExtResource("2_7mycd")
+
+[node name="DroneModel" type="Node3D" parent="."]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="DroneModel"]
+transform = Transform3D(0.05, 0, 0, 0, 0.05, 0, 0, 0, 0.05, 0, 0, 0)
+mesh = ExtResource("2_1bvp3")
+surface_material_override/0 = SubResource("StandardMaterial3D_efxa6")
+surface_material_override/1 = SubResource("StandardMaterial3D_dg77c")
+surface_material_override/2 = SubResource("StandardMaterial3D_ycdy4")
+surface_material_override/3 = SubResource("StandardMaterial3D_w48qg")
+surface_material_override/4 = SubResource("StandardMaterial3D_vivmo")
+surface_material_override/5 = SubResource("StandardMaterial3D_2cqfq")
+surface_material_override/6 = SubResource("StandardMaterial3D_yaehf")
+surface_material_override/7 = SubResource("StandardMaterial3D_074og")
+surface_material_override/8 = SubResource("StandardMaterial3D_cegan")
+surface_material_override/9 = SubResource("StandardMaterial3D_82xsv")
